@@ -29,6 +29,8 @@ data:
                                                     # Google only accepts redirect URIs on real domains or localhost.
                                                     # HTTPS on gateway port 8443 with an mkcert certificate
                                                     # (scripts/local-tls.sh; patches in infrastructure.yaml, platform.yaml)
+  keycloak_admin_url: https://localhost:8443  # admin console: same as keycloak_url locally (localhost only)
+  keycloak_realm: research-services       # the only realm the gateway routes publicly
   # Secrets manager (in-cluster for local work)
   openbao_addr: http://openbao.openbao.svc.cluster.local:8200
   openbao_auth_mount: kubernetes

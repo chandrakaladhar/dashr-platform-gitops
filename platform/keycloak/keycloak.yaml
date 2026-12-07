@@ -94,6 +94,10 @@ spec:
             # endpoints on that host, which matters locally, where KC_HOSTNAME
             # is localhost and means the pod itself. The issuer is KC_HOSTNAME
             # either way.
+            # The admin console's own address, never routed through the public
+            # gateway (see the VirtualService): a port-forward in production.
+            - name: KC_HOSTNAME_ADMIN
+              value: ${keycloak_admin_url}
             - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
               value: "true"
             - name: KC_HTTP_ENABLED
@@ -172,6 +176,20 @@ spec:
 ---
 # keycloak.${domain} through the shared gateway. Only port 8080 is routed;
 # health and metrics (9000) stay cluster-internal.
+#
+# Only what people's browsers and the sign-in providers need is public
+# (Keycloak's reverse proxy guide, "Exposed path recommendations"):
+#   /realms/${keycloak_realm}/  sign-in, tokens, keys, linking, account API
+#   /resources/                 themes, scripts and styles for those pages
+#   /robots.txt
+# Everything else answers 404 at the gateway: the admin console and admin
+# API (/admin/), the master realm and any other realm, and /.well-known/.
+# Administrators reach the console at ${keycloak_admin_url} (KC_HOSTNAME_ADMIN)
+# through kubectl port-forward; apps that call the admin API use the
+# in-cluster address, allowed by the AuthorizationPolicy below.
+#
+# The local cluster replaces these routes (clusters/local/platform.yaml): it
+# answers only on localhost, and the console is used there daily.
 apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
@@ -183,11 +201,24 @@ spec:
   gateways:
     - istio-ingress/main-gateway
   http:
-    - route:
+    - name: public
+      match:
+        - uri:
+            prefix: /realms/${keycloak_realm}/
+        - uri:
+            prefix: /resources/
+        - uri:
+            exact: /robots.txt
+      route:
         - destination:
             host: keycloak.keycloak.svc.cluster.local
             port:
               number: 8080
+    - name: not-public
+      directResponse:
+        status: 404
+        body:
+          string: "Not found"
 ---
 apiVersion: v1
 kind: ServiceAccount
