@@ -152,6 +152,8 @@ spec:
             items:
               - { key: theme.properties, path: login/theme.properties }
               - { key: login.ftl, path: login/login.ftl }
+              - { key: info.ftl, path: login/info.ftl }
+              - { key: error.ftl, path: login/error.ftl }
               - { key: messages_en.properties, path: login/messages/messages_en.properties }
               - { key: research-services.css, path: login/resources/css/research-services.css }
               - { key: logo.png, path: login/resources/img/logo.png }

@@ -12,6 +12,8 @@ configMapGenerator:
     files:
       - theme.properties=themes/research-services/login/theme.properties
       - login.ftl=themes/research-services/login/login.ftl
+      - info.ftl=themes/research-services/login/info.ftl
+      - error.ftl=themes/research-services/login/error.ftl
       - messages_en.properties=themes/research-services/login/messages/messages_en.properties
       - research-services.css=themes/research-services/login/resources/css/research-services.css
       - logo.png=themes/research-services/login/resources/img/logo.png
