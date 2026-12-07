@@ -14,7 +14,13 @@
         ${msg("loginAccountTitle")}
     <#elseif section = "form">
         <#if social.providers?? && social.providers?has_content>
-            <p id="rs-login-intro">${msg("rsLoginIntro")}</p>
+            <#-- Re-authenticating (username shown, before linking another
+                 login): say what to do, not how to choose a login. -->
+            <#if auth?has_content && auth.showUsername()>
+                <p id="rs-login-intro">${msg("rsReauthIntro")}</p>
+            <#else>
+                <p id="rs-login-intro">${msg("rsLoginIntro")}</p>
+            </#if>
         <#else>
             <p id="rs-login-intro">${msg("rsNoProviders")}</p>
         </#if>
