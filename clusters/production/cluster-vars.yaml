@@ -19,6 +19,8 @@ data:
   opa_bundle_dashr_nova: ghcr.io/chandrakaladhar/dashr-nova-policies:0.1.0  # a released tag (v0.1.0); bump to promote
   keycloak_image: quay.io/keycloak/keycloak:26.8.1  # TODO: the research id build, from Harbor
   keycloak_url: https://keycloak.example.edu.au     # TODO: keycloak.<domain>, HTTPS at the gateway
+  keycloak_admin_url: http://localhost:8180  # admin console, never public: kubectl -n keycloak port-forward svc/keycloak 8180:8080
+  keycloak_realm: research-services       # the only realm the gateway routes publicly
   # Secrets: AWS Secrets Manager via IRSA (platform/secrets/aws)
   aws_region: ap-southeast-2                      # TODO: your region
   aws_account_id: "123456789012"                  # TODO: your account
