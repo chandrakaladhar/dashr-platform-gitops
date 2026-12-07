@@ -24,7 +24,7 @@ data:
   opa_bundle_dashr_nova: ghcr.io/chandrakaladhar/dashr-nova-policies:sha-054796f  # a main commit of dashr-nova-policies
   # Keycloak with the research id provider, built and loaded by
   # keycloak-research-id-provider/scripts/build-local.sh (never pulled)
-  keycloak_image: registry.local/dashr/keycloak-research:26.8.1-0.1.0-3928aed
+  keycloak_image: registry.local/dashr/keycloak-research:26.8.1-0.1.0-handover1
   keycloak_url: https://localhost:8443              # public URL (issuer base). localhost, not keycloak.<domain>:
                                                     # Google only accepts redirect URIs on real domains or localhost.
                                                     # HTTPS on gateway port 8443 with an mkcert certificate
