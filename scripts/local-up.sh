@@ -163,7 +163,7 @@ recreate() {
   k -n "$ns" create secret generic "$name" "$@" >/dev/null
   echo "    $ns/$name"
 }
-for ns in dashr-nova policy; do
+for ns in dashr-nova; do
   k create namespace "$ns" --dry-run=client -o yaml | k apply -f - >/dev/null
 done
 recreate flux-system flux-system --from-file=ca.crt="$CA_BUNDLE" ${GIT_AUTH[@]+"${GIT_AUTH[@]}"}
@@ -171,8 +171,6 @@ recreate flux-system corp-ca     --from-file=ca.crt="$CA_BUNDLE"
 # tenants.yaml and the dashr-nova-deploy local overlay point every tenant
 # GitRepository at corp-ca, so Git credentials for private repos go here too
 recreate dashr-nova  corp-ca     --from-file=ca.crt="$CA_BUNDLE" ${GIT_AUTH[@]+"${GIT_AUTH[@]}"}
-# OPA pulls policy bundles from an OCI registry (platform/opa/opa.yaml)
-recreate policy      corp-ca     --from-file=ca.crt="$CA_BUNDLE"
 # Keycloak's HTTPS certificate on gateway port 8443 (scripts/local-tls.sh)
 if command -v mkcert >/dev/null; then
   KUBE_CONTEXT="$CTX" "$ROOT/scripts/local-tls.sh"

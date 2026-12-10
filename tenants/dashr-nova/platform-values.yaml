@@ -21,10 +21,6 @@ data:
       enabled: true
       address: ${temporal_address}
       namespace: default
-    opa:
-      enabled: true
-      url: ${opa_url}
-      policyPath: dashr/authz/allow
     istio:
       virtualService:
         enabled: true

@@ -1,4 +1,4 @@
-# Phase A: namespaces, OpenBao, OPA (no secrets needed)
+# Phase A: namespaces, OpenBao (no secrets needed)
 # Phase B: manual, see README (init/unseal OpenBao, configure, seed)
 # Phase C: secrets gate -> postgres -> temporal, keycloak (and tenants, see tenants.yaml)
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -29,27 +29,6 @@ spec:
   path: ./platform/openbao
   prune: true
   # No "wait": OpenBao is sealed until Phase B and must not block anything here.
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: platform-opa
-  namespace: flux-system
-spec:
-  dependsOn:
-    - name: platform-namespaces
-  interval: 1h
-  timeout: 5m
-  sourceRef:
-    kind: GitRepository
-    name: flux-system
-  path: ./platform/opa
-  prune: true
-  wait: true
-  postBuild:
-    substituteFrom:
-      - kind: ConfigMap
-        name: cluster-vars
 ---
 # THE GATE: Ready only when every ExternalSecret has synced from OpenBao.
 # Until Phase B is done this keeps retrying, and everything depending on it waits.

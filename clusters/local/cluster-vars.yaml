@@ -18,10 +18,6 @@ data:
   pg_host: platform-pg-rw.database.svc.cluster.local
   # Other shared services
   temporal_address: temporal-frontend.temporal.svc.cluster.local:7233
-  opa_url: http://opa.policy.svc.cluster.local:8181
-  # OPA policy bundles (OCI), one per application policy repo. OPA loads them
-  # once per pod and does not poll: bump the reference here to roll out a change.
-  opa_bundle_dashr_nova: ghcr.io/chandrakaladhar/dashr-nova-policies:sha-054796f  # a main commit of dashr-nova-policies
   # Keycloak with the research id provider, built and loaded by
   # keycloak-research-id-provider/scripts/build-local.sh (never pulled)
   keycloak_image: registry.local/dashr/keycloak-research:26.8.1-0.1.0-handover1

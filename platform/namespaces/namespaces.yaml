@@ -20,13 +20,6 @@ metadata:
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: policy                    # OPA server for application authorization
-  labels:
-    istio-injection: disabled
----
-apiVersion: v1
-kind: Namespace
-metadata:
   name: dashr-nova
   labels:
     istio-injection: enabled

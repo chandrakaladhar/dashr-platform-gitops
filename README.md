@@ -8,7 +8,7 @@ live". Applications live in their own repos and are plugged in as **tenants**.
 clusters/<env>/            Flux entry point per cluster (flux bootstrap --path)
   cluster-vars.yaml        where things live in this cluster (${var} substitution)
   infrastructure.yaml      infra-controllers -> infra-configs -> infra-policies
-  platform.yaml            namespaces, OpenBao (local), OPA, secrets gate, postgres, temporal, keycloak
+  platform.yaml            namespaces, OpenBao (local), secrets gate, postgres, temporal, keycloak
   tenants.yaml             application tenants, after the platform is ready
 infrastructure/
   controllers/             Istio, CloudNativePG, Gatekeeper, External Secrets, SeaweedFS
@@ -25,8 +25,6 @@ platform/
   postgres/                shared CNPG cluster, roles, databases, pooler, network policy
   temporal/                Temporal on the shared Postgres
   keycloak/                Keycloak (OIDC identity provider) on the shared Postgres
-  opa/                     OPA server for application authorization decisions
-                           (policies come from each app's policy repo as OCI bundles)
   harbor/                  prepared, not enabled yet
 tenants/dashr-nova/        deploy service account, platform values, Git source, Flux sync
 scripts/                   configure-openbao.sh, seed-secrets.sh, unseal.sh,
@@ -45,7 +43,7 @@ scripts/                   configure-openbao.sh, seed-secrets.sh, unseal.sh,
 | What runs in each environment | the app's deploy repo | Image and chart tags, by commit |
 
 Because consumers only ever see Secret **names** and values supplied by the
-platform, moving Postgres, Temporal, OPA or OpenBao is a change to
+platform, moving Postgres, Temporal or OpenBao is a change to
 `cluster-vars.yaml` (and the service itself), never to an application repo.
 Switching the secrets backend is a change to the cluster's `platform-secrets`
 path (`./platform/secrets/openbao` or `./platform/secrets/aws`).
@@ -56,7 +54,6 @@ path (`./platform/secrets/openbao` or `./platform/secrets/aws`).
 flowchart LR
   IC[infra-controllers<br/>incl. ESO] --> CF[infra-configs] --> PO[infra-policies]
   NS[platform-namespaces] --> OB[platform-openbao]
-  NS --> OPA[platform-opa]
   IC --> SEC
   OB --> SEC[platform-secrets<br/>wait: all synced]
   SEC --> PG[platform-postgres] --> TP[platform-temporal]
@@ -64,7 +61,6 @@ flowchart LR
   SEC --> T[tenants]
   PG --> T
   TP --> T
-  OPA --> T
   PO --> T
 ```
 
@@ -107,7 +103,7 @@ flux bootstrap github \
   --components=source-controller,kustomize-controller,helm-controller,notification-controller
 ```
 
-Controllers, namespaces, OPA and OpenBao come up. `openbao-0` shows `0/1` ready
+Controllers, namespaces and OpenBao come up. `openbao-0` shows `0/1` ready
 because it is sealed. `platform-secrets` and everything after it wait.
 
 Bootstrap tips:
@@ -195,7 +191,6 @@ Everything is `ClusterIP`; reach it with a port-forward (one per terminal).
 | Temporal frontend (gRPC) | `kubectl -n temporal port-forward svc/temporal-frontend 7233:7233` | `temporal workflow list --address localhost:7233` |
 | OpenBao (CLI and UI) | `kubectl -n openbao port-forward svc/openbao 8200:8200` | http://localhost:8200/ui |
 | PostgreSQL | `kubectl -n database port-forward svc/platform-pg-rw 5432:5432` | password: `bao kv get -field=password kv/<component>/db` |
-| OPA | `kubectl -n policy port-forward svc/opa 8181:8181` | `curl localhost:8181/v1/data/dashr/authz/allow -d '{"input":{}}'` |
 
 The Temporal CLI is also inside the cluster:
 `kubectl -n temporal exec deploy/temporal-admintools -- temporal operator namespace list --address temporal-frontend:7233`.
@@ -439,8 +434,7 @@ moving to another major version.
 
 ## Pinning versions
 
-Most chart versions are still `"*"` (Temporal is pinned to `1.7.0`, and the
-OPA image tag is a placeholder) so the model reconciles out of the box.
+Most chart versions are still `"*"` (Temporal is pinned to `1.7.0`) so the model reconciles out of the box.
 `"*"` picks up new major versions, which is how Temporal 1.x broke the
 original values. Before relying on it, pin each to a version you have tested,
 keep the three Istio charts on the same version, and check value names
@@ -466,7 +460,6 @@ waiting on a dependency is normal; find the first one that is not.
 | ExternalSecret `SecretSyncedError`, `ResourceNotFoundException` (EKS) | Secret not created in that region/account; run `seed-secrets-aws.sh` |
 | ExternalSecret `SecretSyncedError` after unsealing | Retry backoff; force a sync (Phase C) |
 | `password authentication failed` but the role is reconciled | Trailing newline in the stored password; see Shared PostgreSQL |
-| OPA pod `0/1` ready, no decisions | A bundle has not activated yet: `kubectl -n policy logs deploy/opa`. `unauthorized`/`denied`: the GHCR package is private; `x509`: `corp-ca` is missing in `policy` (re-run `local-up.sh`); `not found`: the tag in `cluster-vars.yaml` was never published |
 | Startup race: schema job fails before the role password is set | Delete the job's pod once `pg-role-*` Secrets have synced; it is retried |
 | Gatekeeper webhook `connection refused` while installing | Gatekeeper pods are not up yet; retry the failing release once they are |
 
@@ -475,26 +468,7 @@ waiting on a dependency is normal; find the first one that is not.
 - Gatekeeper constraints only apply to tenant namespaces: images must come
   from `${image_registry}/` (plus the Istio sidecar) and must not be `:latest`
   or untagged. Locally they `warn`; in production they `deny`.
-- OPA policies live outside this repo. Each application publishes an OPA
-  bundle from its own policy repo (dashr-nova: `dashr-nova-policies`, roots
-  `dashr/authz`) to GHCR. The reference per cluster is in `cluster-vars.yaml`
-  and Git is the only trigger: OPA does not poll the registry. An init
-  container (`oras pull`) fetches each bundle when the pod starts, OPA loads
-  it with `--bundle`, and changing a reference rolls the pod, so promoting a
-  policy is a one-line change there that Flux applies. Use immutable tags:
-  local pins a `sha-<commit>` from main, production a released version. The
-  old pod keeps serving until the new one has loaded its bundle; a missing or
-  invalid bundle leaves the new pod in `Init` or not Ready instead. The pod
-  log has one line per decision, with the bundle revision.
-- To onboard another application's policies: publish its bundle with roots
-  that don't overlap existing ones (OPA refuses overlapping roots), and in
-  `platform/opa/opa.yaml` add an init container that pulls it, a `--bundle`
-  argument and the reference to the `dashr.local/bundles` annotation; then add
-  the reference to each `cluster-vars.yaml`.
-- The bundle packages must be readable by the cluster: make the GHCR package
-  public, or give the init container registry credentials (a
-  `dockerconfigjson` Secret passed with `--registry-config`).
-- `database`, `temporal`, `policy` and `openbao` are outside the mesh. Access
+- `database`, `temporal` and `openbao` are outside the mesh. Access
   to Postgres and OpenBao is restricted by NetworkPolicies, which only take
   effect if your CNI enforces them.
 - Kubernetes Secrets still exist in etcd once synced: enable encryption at rest
